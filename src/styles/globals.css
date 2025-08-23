@@ -1,0 +1,144 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+
+/* Zen Design System */
+:root {
+  --zen-white: #ffffff;
+  --zen-black: #1a1a1a;
+  --zen-orange: #ff6b35;
+  --zen-ash: #9ca3af;
+  --zen-space: 2rem;
+}
+
+/* Global zen styles */
+* {
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+}
+
+html,
+body {
+  max-width: 100vw;
+  overflow-x: hidden;
+  font-family: 'Inter', system-ui, sans-serif;
+  background-color: var(--zen-white);
+  color: var(--zen-black);
+  line-height: 1.6;
+}
+
+body {
+  color: rgb(var(--foreground-rgb));
+  background: linear-gradient(
+      to bottom,
+      transparent,
+      rgb(var(--background-end-rgb))
+    )
+    rgb(var(--background-start-rgb));
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Zen button styles */
+.zen-button {
+  @apply px-8 py-4 bg-zen-orange text-white rounded-lg font-medium;
+  @apply hover:bg-opacity-90 transition-all duration-200;
+  @apply focus:outline-none focus:ring-2 focus:ring-zen-orange focus:ring-opacity-50;
+}
+
+.zen-button-secondary {
+  @apply px-8 py-4 bg-transparent border-2 border-zen-black text-zen-black rounded-lg font-medium;
+  @apply hover:bg-zen-black hover:text-white transition-all duration-200;
+  @apply focus:outline-none focus:ring-2 focus:ring-zen-black focus:ring-opacity-50;
+}
+
+/* Typography */
+.zen-heading {
+  @apply text-4xl font-light text-zen-black mb-8;
+}
+
+.zen-text {
+  @apply text-lg text-zen-black leading-relaxed;
+}
+
+/* Focus indicator animation */
+.focus-glow {
+  box-shadow: 0 0 20px rgba(255, 107, 53, 0.3);
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+/* Typing cursor animation */
+.typing-cursor {
+  animation: blink 1s infinite;
+}
+
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+/* Custom slider styles */
+.zen-slider {
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.zen-slider::-webkit-slider-track {
+  background: #f5f5f5;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.zen-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  background: #ff6b35;
+  height: 24px;
+  width: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(255, 107, 53, 0.3);
+}
+
+.zen-slider::-moz-range-track {
+  background: #f5f5f5;
+  height: 8px;
+  border-radius: 4px;
+  border: none;
+}
+
+.zen-slider::-moz-range-thumb {
+  background: #ff6b35;
+  height: 24px;
+  width: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 2px 8px rgba(255, 107, 53, 0.3);
+}
+
+/* Responsive design for mobile */
+@media (max-width: 768px) {
+  .zen-heading {
+    @apply text-3xl;
+  }
+  
+  body {
+    @apply text-base;
+  }
+}
