@@ -36,6 +36,10 @@ export default function Home() {
     setAppState('launch');
   };
 
+  const handleBackToSetup = () => {
+    setAppState('setup');
+  };
+
   return (
     <ZenLayout title="Zen Focus" description="Pure focus through mindful attention">
       {appState === 'launch' && (
@@ -62,6 +66,7 @@ export default function Home() {
           activity={sessionConfig.activity}
           onComplete={handleComplete}
           onExit={handleExit}
+          onBack={handleBackToSetup}
         />
       )}
     </ZenLayout>

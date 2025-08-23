@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Pause, Play, Square } from 'lucide-react';
+import { Pause, Play, Square, X } from 'lucide-react';
 
 interface FocusPageProps {
   duration: number; // in minutes
   activity: string;
   onComplete: () => void;
   onExit: () => void;
+  onBack: () => void;
 }
 
 // Wisdom messages based on activity
@@ -48,7 +49,7 @@ const getWisdomMessage = (activity: string): string => {
   return activityMessages[Math.floor(Math.random() * activityMessages.length)];
 };
 
-export default function FocusPage({ duration, activity, onComplete, onExit }: FocusPageProps) {
+export default function FocusPage({ duration, activity, onComplete, onExit, onBack }: FocusPageProps) {
   const [timeRemaining, setTimeRemaining] = useState(duration * 60);
   const [isRunning, setIsRunning] = useState(false);
   const [displayedText, setDisplayedText] = useState('');
@@ -377,6 +378,26 @@ export default function FocusPage({ duration, activity, onComplete, onExit }: Fo
                   </motion.button>
                 )}
               </div>
+              
+              {/* Small Cancel Button - Only before starting */}
+              {!isRunning && (
+                <motion.div 
+                  className="flex justify-center mt-4"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4, delay: 0.3 }}
+                >
+                  <motion.button
+                    onClick={onBack}
+                    className="text-zen-ash text-xs px-4 py-2 rounded-full hover:bg-zen-gray hover:bg-opacity-10 transition-all duration-200 flex items-center space-x-1"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <X size={12} />
+                    <span>Cancel</span>
+                  </motion.button>
+                </motion.div>
+              )}
             </div>
           </motion.div>
         )}
