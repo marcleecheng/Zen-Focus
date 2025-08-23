@@ -55,6 +55,7 @@ export default function Home() {
 
       {appState === 'setup' && (
         <SetupPage 
+          key="setup-page" 
           onStartSession={handleStartSession}
           onBack={handleBack}
         />

@@ -10,51 +10,16 @@ interface FocusPageProps {
   onBack: () => void;
 }
 
-// Wisdom messages based on activity
-const getWisdomMessage = (activity: string): string => {
-  const messages: Record<string, string[]> = {
-    reading: [
-      "Every word opens a new world",
-      "Knowledge flows through patient attention",
-      "In stillness, understanding emerges"
-    ],
-    meditation: [
-      "Breathe and find your center",
-      "This moment is all that exists",
-      "Peace comes from within"
-    ],
-    writing: [
-      "Words are bridges to truth",
-      "Your thoughts deserve expression",
-      "Write from the heart"
-    ],
-    exercise: [
-      "Your body is your temple",
-      "Strength grows with every breath",
-      "Movement is medicine"
-    ],
-    relax: [
-      "Rest is not a luxury",
-      "Gentle moments restore the soul",
-      "Allow yourself to simply be"
-    ],
-    default: [
-      "Focus is your superpower",
-      "This moment deserves your attention",
-      "Trust the process of deep work"
-    ]
-  };
-
-  const activityMessages = messages[activity.toLowerCase()] || messages.default;
-  return activityMessages[Math.floor(Math.random() * activityMessages.length)];
-};
+// Note: Wisdom messages are now dynamically generated using LLM API
+// See the generateWisdomMessage useEffect below for implementation
 
 export default function FocusPage({ duration, activity, onComplete, onExit, onBack }: FocusPageProps) {
   const [timeRemaining, setTimeRemaining] = useState(duration * 60);
   const [isRunning, setIsRunning] = useState(false);
   const [displayedText, setDisplayedText] = useState('');
   const [currentCharIndex, setCurrentCharIndex] = useState(0);
-  const [wisdomMessage] = useState(() => getWisdomMessage(activity));
+  const [wisdomMessage, setWisdomMessage] = useState<string>('');
+  const [isLoadingWisdom, setIsLoadingWisdom] = useState(true);
   const [isComplete, setIsComplete] = useState(false);
   
   // Stop dialog states
@@ -66,15 +31,90 @@ export default function FocusPage({ duration, activity, onComplete, onExit, onBa
   const [showAshesPage, setShowAshesPage] = useState(false);
   const [conversationStarted, setConversationStarted] = useState(false);
   const [conversationHistory, setConversationHistory] = useState<Array<{role: 'user' | 'assistant'; content: string}>>([]);
+  const [dialogueRounds, setDialogueRounds] = useState(0);
 
-  const typingSpeed = Math.max(100, (duration * 60 * 1000) / wisdomMessage.length);
+  const typingSpeed = wisdomMessage ? Math.max(100, (duration * 60 * 1000) / wisdomMessage.length) : 1000;
 
-  // Real LLM conversation for stop dialog
+  // Generate wisdom message using LLM API
+  useEffect(() => {
+    const generateWisdomMessage = async () => {
+      try {
+        setIsLoadingWisdom(true);
+        
+        // Determine wisdom style based on activity and duration
+        const getWisdomStyle = (activity: string, duration: number): 'motivational' | 'philosophical' | 'practical' => {
+          if (duration >= 60) return 'philosophical'; // Long sessions get deep wisdom
+          if (['meditation', 'relax'].includes(activity.toLowerCase())) return 'philosophical';
+          if (['exercise', 'work'].includes(activity.toLowerCase())) return 'motivational';
+          return 'practical';
+        };
+
+        const style = getWisdomStyle(activity, duration);
+        
+        const response = await fetch('/api/generate-wisdom', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            activity: activity,
+            style: style
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to generate wisdom');
+        }
+
+        const data = await response.json();
+        setWisdomMessage(data.wisdom || getFallbackWisdomMessage(activity));
+        
+      } catch (error) {
+        console.error('Error generating wisdom:', error);
+        // Fallback to a simple message if API fails
+        setWisdomMessage(getFallbackWisdomMessage(activity));
+      } finally {
+        setIsLoadingWisdom(false);
+      }
+    };
+
+    generateWisdomMessage();
+  }, [activity, duration]);
+
+  // Fallback wisdom message function
+  const getFallbackWisdomMessage = (activity: string): string => {
+    const fallbacks: Record<string, string> = {
+      reading: 'Every word opens a new world',
+      meditation: 'Breathe and find your center', 
+      writing: 'Words are bridges to truth',
+      exercise: 'Your body is your temple',
+      work: 'Focus is your superpower',
+      study: 'Knowledge flows through patient attention'
+    };
+    return fallbacks[activity.toLowerCase()] || 'This moment deserves your attention';
+  };
+
+  // Real LLM conversation for stop dialog with 3-round limit
   const analyzeStopReason = async (reason: string) => {
     setIsAnalyzing(true);
     setShowOptions(false);
     
+    // Increment dialogue rounds
+    const currentRound = dialogueRounds + 1;
+    setDialogueRounds(currentRound);
+    
     try {
+      // Check if we've reached the 3-round limit
+      if (currentRound >= 4) {
+        // After 3 rounds of questioning, let them go with dignity
+        setLlmResponse("I understand. Sometimes persistence itself teaches us what we need to know.");
+        setTimeout(() => {
+          setShowAshesPage(true);
+        }, 1500); // Brief pause to show the final message
+        setIsAnalyzing(false);
+        return;
+      }
+      
       const isFirstMessage = conversationHistory.length === 0;
       
       const response = await fetch('/api/stop-conversation', {
@@ -106,9 +146,14 @@ export default function FocusPage({ duration, activity, onComplete, onExit, onBa
       
       setLlmResponse(data.response);
       
-      if (data.shouldAllowStop) {
-        // LLM determined this is a legitimate reason
-        setShowAshesPage(true);
+      if (data.shouldAllowStop || currentRound >= 3) {
+        // LLM determined this is a legitimate reason OR we've reached round 3
+        if (currentRound >= 3) {
+          // On round 3, show a transitional message before allowing exit on round 4
+          setLlmResponse("I sense your determination. One more time - what calls you away?");
+        } else {
+          setShowAshesPage(true);
+        }
       } else {
         // Continue the conversation
         setUserReason('');
@@ -133,6 +178,7 @@ export default function FocusPage({ duration, activity, onComplete, onExit, onBa
     setUserReason('');
     setShowOptions(false);
     setConversationHistory([]); // Reset conversation history
+    setDialogueRounds(0); // Reset dialogue round counter
   };
 
   const handleStayFocus = () => {
@@ -143,6 +189,7 @@ export default function FocusPage({ duration, activity, onComplete, onExit, onBa
     setShowAshesPage(false);
     setConversationStarted(false);
     setConversationHistory([]); // Reset conversation history
+    setDialogueRounds(0); // Reset dialogue round counter
     // Timer is already running, no need to restart it
   };
 
@@ -292,8 +339,39 @@ export default function FocusPage({ duration, activity, onComplete, onExit, onBa
                       <span className="text-zen-orange animate-pulse">|</span>
                     )}
                   </p>
+                ) : isLoadingWisdom ? (
+                  <motion.div 
+                    className="flex items-center justify-center space-x-2"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.5 }}
+                  >
+                    <motion.div 
+                      className="w-2 h-2 bg-zen-orange rounded-full"
+                      animate={{ scale: [1, 1.2, 1], opacity: [0.7, 1, 0.7] }}
+                      transition={{ duration: 1.5, repeat: Infinity, delay: 0 }}
+                    />
+                    <motion.div 
+                      className="w-2 h-2 bg-zen-orange rounded-full"
+                      animate={{ scale: [1, 1.2, 1], opacity: [0.7, 1, 0.7] }}
+                      transition={{ duration: 1.5, repeat: Infinity, delay: 0.2 }}
+                    />
+                    <motion.div 
+                      className="w-2 h-2 bg-zen-orange rounded-full"
+                      animate={{ scale: [1, 1.2, 1], opacity: [0.7, 1, 0.7] }}
+                      transition={{ duration: 1.5, repeat: Infinity, delay: 0.4 }}
+                    />
+                    <p className="text-zen-ash italic text-sm ml-3">Preparing your wisdom...</p>
+                  </motion.div>
                 ) : (
-                  <p className="text-zen-ash italic text-lg">Begin your focus journey</p>
+                  <motion.p 
+                    className="text-zen-ash italic text-lg"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.6 }}
+                  >
+                    {wisdomMessage ? 'Ready to begin your focus journey' : 'Begin your focus journey'}
+                  </motion.p>
                 )}
               </div>
             </div>
@@ -360,10 +438,15 @@ export default function FocusPage({ duration, activity, onComplete, onExit, onBa
               <div className="flex justify-center space-x-6">
                 {!isRunning ? (
                   <motion.button
-                    onClick={() => setIsRunning(true)}
-                    className="w-16 h-16 bg-zen-orange rounded-full flex items-center justify-center shadow-lg"
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
+                    onClick={() => !isLoadingWisdom && wisdomMessage && setIsRunning(true)}
+                    disabled={isLoadingWisdom || !wisdomMessage}
+                    className={`w-16 h-16 rounded-full flex items-center justify-center shadow-lg transition-all duration-300 ${
+                      isLoadingWisdom || !wisdomMessage 
+                        ? 'bg-zen-ash cursor-not-allowed opacity-50' 
+                        : 'bg-zen-orange hover:bg-opacity-90'
+                    }`}
+                    whileHover={!isLoadingWisdom && wisdomMessage ? { scale: 1.05 } : {}}
+                    whileTap={!isLoadingWisdom && wisdomMessage ? { scale: 0.95 } : {}}
                   >
                     <Play className="text-white ml-1" size={24} />
                   </motion.button>
@@ -419,17 +502,151 @@ export default function FocusPage({ duration, activity, onComplete, onExit, onBa
               exit={{ scale: 0.9, opacity: 0 }}
             >
               {showAshesPage ? (
-                <div className="text-center">
-                  <div className="text-4xl mb-4">💨</div>
-                  <h3 className="text-xl font-medium text-zen-black mb-4">Focus Dissolved</h3>
-                  <p className="text-zen-ash mb-6">Your intention has turned to ash. Come back when you're ready to commit.</p>
-                  <button
-                    onClick={() => onExit()}
-                    className="w-full py-3 bg-zen-ash text-white rounded-xl"
+                <motion.div 
+                  className="text-center relative overflow-hidden"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 1.5, ease: "easeOut" }}
+                >
+                  {/* Floating ash particles */}
+                  <div className="absolute inset-0 pointer-events-none">
+                    {[...Array(12)].map((_, i) => (
+                      <motion.div
+                        key={i}
+                        className="absolute w-1 h-1 bg-zen-ash rounded-full opacity-60"
+                        style={{
+                          left: `${20 + i * 6}%`,
+                          top: `${30 + (i % 3) * 20}%`,
+                        }}
+                        animate={{
+                          y: [-20, -60, -100],
+                          x: [0, (i % 2 ? 20 : -20), (i % 2 ? 40 : -40)],
+                          opacity: [0.6, 0.3, 0],
+                          scale: [1, 0.5, 0],
+                        }}
+                        transition={{
+                          duration: 4,
+                          repeat: Infinity,
+                          delay: i * 0.3,
+                          ease: "easeOut"
+                        }}
+                      />
+                    ))}
+                  </div>
+
+                  {/* Dissolving text effect */}
+                  <motion.div
+                    className="mb-8"
+                    initial={{ opacity: 1, scale: 1 }}
+                    animate={{ 
+                      opacity: [1, 0.7, 0.7, 1],
+                      scale: [1, 1.02, 0.98, 1]
+                    }}
+                    transition={{
+                      duration: 3,
+                      repeat: Infinity,
+                      ease: "easeInOut"
+                    }}
                   >
-                    Return When Ready
-                  </button>
-                </div>
+                    <motion.h3 
+                      className="text-2xl font-light text-zen-black mb-6 tracking-wide"
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 1, delay: 0.5 }}
+                    >
+                      Focus Dissolved
+                    </motion.h3>
+                    
+                    <motion.div
+                      className="w-16 h-16 mx-auto mb-6 relative"
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 1.2, delay: 0.8 }}
+                    >
+                      {/* Dissolving circle - representing lost focus */}
+                      <motion.div
+                        className="w-16 h-16 border-2 border-zen-ash rounded-full absolute"
+                        animate={{
+                          scale: [1, 1.2, 1],
+                          borderColor: ['#8b8471', '#d1d5db', '#8b8471'],
+                          opacity: [0.8, 0.4, 0.8]
+                        }}
+                        transition={{
+                          duration: 2.5,
+                          repeat: Infinity,
+                          ease: "easeInOut"
+                        }}
+                      />
+                      <motion.div
+                        className="w-12 h-12 border border-zen-ash rounded-full absolute top-2 left-2"
+                        animate={{
+                          scale: [1, 0.8, 1],
+                          opacity: [0.6, 0.2, 0.6]
+                        }}
+                        transition={{
+                          duration: 2.5,
+                          repeat: Infinity,
+                          ease: "easeInOut",
+                          delay: 0.5
+                        }}
+                      />
+                      <motion.div
+                        className="w-6 h-6 bg-zen-ash rounded-full absolute top-5 left-5 opacity-40"
+                        animate={{
+                          scale: [1, 0.3, 1],
+                          opacity: [0.4, 0.1, 0.4]
+                        }}
+                        transition={{
+                          duration: 2.5,
+                          repeat: Infinity,
+                          ease: "easeInOut",
+                          delay: 1
+                        }}
+                      />
+                    </motion.div>
+                  </motion.div>
+
+                  {/* Zen master's gentle words */}
+                  <motion.div
+                    className="mb-12"
+                    initial={{ opacity: 0, y: 30 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 1.5, delay: 1.5 }}
+                  >
+                    <p className="text-zen-ash text-lg font-light leading-relaxed italic tracking-wide">
+                      "Intention scattered like morning mist..."
+                    </p>
+                    <motion.p 
+                      className="text-zen-ash text-sm mt-4 opacity-80"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 0.8 }}
+                      transition={{ duration: 1, delay: 2.5 }}
+                    >
+                      The path remains. The door stays open.
+                    </motion.p>
+                  </motion.div>
+
+                  {/* Return button with gentle fade */}
+                  <motion.button
+                    onClick={() => onExit()}
+                    className="px-8 py-4 text-zen-ash border border-zen-ash border-opacity-30 rounded-xl font-light text-sm tracking-wide hover:border-opacity-60 hover:text-zen-black transition-all duration-500"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 1, delay: 3 }}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    Return when you're ready
+                  </motion.button>
+
+                  {/* Subtle background gradient fade */}
+                  <motion.div
+                    className="absolute inset-0 bg-gradient-to-b from-transparent via-zen-white to-zen-white opacity-20 pointer-events-none"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 0.2 }}
+                    transition={{ duration: 2, delay: 1 }}
+                  />
+                </motion.div>
               ) : (
                 <div className="space-y-4">
                   {/* Magical conversation display */}

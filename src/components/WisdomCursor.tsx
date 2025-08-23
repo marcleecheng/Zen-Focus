@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Book, Brain, PenTool, Dumbbell, Coffee, Plus } from 'lucide-react';
 
@@ -21,6 +21,13 @@ export default function SetupPage({ onStartSession, onBack }: SetupPageProps) {
   const [selectedActivity, setSelectedActivity] = useState('');
   const [customActivity, setCustomActivity] = useState('');
   const [showCustomInput, setShowCustomInput] = useState(false);
+
+  // Ensure no activity is pre-selected on component mount
+  React.useEffect(() => {
+    setSelectedActivity('');
+    setCustomActivity('');
+    setShowCustomInput(false);
+  }, []);
 
   const handleStartSession = () => {
     const activity = showCustomInput ? customActivity : selectedActivity;
