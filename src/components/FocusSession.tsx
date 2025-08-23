@@ -64,42 +64,60 @@ export default function FocusPage({ duration, activity, onComplete, onExit }: Fo
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [showAshesPage, setShowAshesPage] = useState(false);
   const [conversationStarted, setConversationStarted] = useState(false);
+  const [conversationHistory, setConversationHistory] = useState<Array<{role: 'user' | 'assistant'; content: string}>>([]);
 
   const typingSpeed = Math.max(100, (duration * 60 * 1000) / wisdomMessage.length);
 
-  // Analyze user's reason for stopping
+  // Real LLM conversation for stop dialog
   const analyzeStopReason = async (reason: string) => {
     setIsAnalyzing(true);
     setShowOptions(false);
     
-    // Mock LLM analysis - in real app, this would call OpenRouter API
-    await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate API call
-    
-    const reasonLower = reason.toLowerCase();
-    const emergencyKeywords = ['emergency', 'urgent', 'sick', 'help', 'accident', 'family', 'call', 'doctor', 'hospital', 'pain', 'hurt'];
-    const trivialKeywords = ['bored', 'tired', 'hungry', 'social media', 'phone', 'game', 'tv', 'netflix', 'fun', 'break', 'rest'];
-    
-    const hasEmergency = emergencyKeywords.some(keyword => reasonLower.includes(keyword));
-    const hasTrivial = trivialKeywords.some(keyword => reasonLower.includes(keyword));
-    
-    if (hasEmergency || reason.length > 50) {
-      // Reasonable reason - allow stopping
-      setLlmResponse("I understand. Take care of what you need to.");
-      setShowAshesPage(true);
-    } else if (hasTrivial) {
-      // Trivial reason - challenge them with follow-up questions
-      const challenges = [
-        `Why do you think ${reasonLower.includes('fun') ? 'having fun' : 'this'} is more important than your ${activity}?`,
-        "What would the focused version of yourself say about this choice?",
-        "Is this the person you want to be when challenges arise?",
-        "Will you be proud of this decision tomorrow?",
-        "What will happen if you don't finish this focus session?"
+    try {
+      const isFirstMessage = conversationHistory.length === 0;
+      
+      const response = await fetch('/api/stop-conversation', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userInput: reason,
+          activity: activity,
+          conversationHistory: conversationHistory,
+          isFirstMessage: isFirstMessage
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to get LLM response');
+      }
+
+      const data = await response.json();
+      
+      // Add user input and LLM response to conversation history
+      const newHistory = [
+        ...conversationHistory,
+        { role: 'user' as const, content: reason },
+        { role: 'assistant' as const, content: data.response }
       ];
-      setLlmResponse(challenges[Math.floor(Math.random() * challenges.length)]);
-      setUserReason('');
-    } else {
-      // Neutral - ask for more details
-      setLlmResponse("Tell me more about why you need to stop right now. What exactly is happening?");
+      setConversationHistory(newHistory);
+      
+      setLlmResponse(data.response);
+      
+      if (data.shouldAllowStop) {
+        // LLM determined this is a legitimate reason
+        setShowAshesPage(true);
+      } else {
+        // Continue the conversation
+        setUserReason('');
+        setShowOptions(false);
+      }
+      
+    } catch (error) {
+      console.error('LLM conversation error:', error);
+      // Fallback response
+      setLlmResponse("I want to understand your situation better. Could you tell me more about what's happening?");
       setUserReason('');
     }
     
@@ -107,12 +125,13 @@ export default function FocusPage({ duration, activity, onComplete, onExit }: Fo
   };
 
   const handleStopAttempt = () => {
-    setIsRunning(false);
+    // Don't pause the timer - keep it running during the stop dialog
     setShowStopDialog(true);
     setConversationStarted(false);
     setLlmResponse('');
     setUserReason('');
     setShowOptions(false);
+    setConversationHistory([]); // Reset conversation history
   };
 
   const handleStayFocus = () => {
@@ -122,11 +141,14 @@ export default function FocusPage({ duration, activity, onComplete, onExit }: Fo
     setShowOptions(false);
     setShowAshesPage(false);
     setConversationStarted(false);
-    setIsRunning(true);
+    setConversationHistory([]); // Reset conversation history
+    // Timer is already running, no need to restart it
   };
 
   const handleStopFocus = async () => {
     if (showAshesPage) {
+      // Only stop the timer when actually exiting to ashes page
+      setIsRunning(false);
       onExit();
       return;
     }
@@ -182,13 +204,39 @@ export default function FocusPage({ duration, activity, onComplete, onExit }: Fo
     return () => clearTimeout(timeout);
   }, [isRunning, currentCharIndex, wisdomMessage, typingSpeed]);
 
+  // Save wisdom card when session completes
   useEffect(() => {
     if (isComplete) {
+      // Save to wisdom collection
+      const saveWisdomCard = () => {
+        if (typeof window === 'undefined') return;
+        try {
+          const wisdomCard = {
+            id: `${Date.now()}-${activity}`,
+            date: new Date(),
+            activity,
+            duration,
+            wisdom: wisdomMessage,
+            completed: true
+          };
+
+          const existingCards = localStorage.getItem('zen-wisdom-cards');
+          const cards = existingCards ? JSON.parse(existingCards) : [];
+          cards.push(wisdomCard);
+          
+          localStorage.setItem('zen-wisdom-cards', JSON.stringify(cards));
+        } catch (error) {
+          console.error('Failed to save wisdom card:', error);
+        }
+      };
+
+      saveWisdomCard();
+
       setTimeout(() => {
         onComplete();
       }, 2000);
     }
-  }, [isComplete, onComplete]);
+  }, [isComplete, onComplete, activity, duration, wisdomMessage]);
 
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);

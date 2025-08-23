@@ -24,6 +24,24 @@ yarn-error.log*
 
 # Local env files
 .env*.local
+.env
+.env.production
+.env.development
+
+# API Keys and Secrets (CRITICAL SECURITY)
+*.key
+*.pem
+*.p12
+*.pfx
+config/secrets.json
+secrets/
+api-keys.txt
+.secrets
+
+# Environment backups
+.env.backup
+.env.save
+.env.old
 
 # Vercel
 .vercel

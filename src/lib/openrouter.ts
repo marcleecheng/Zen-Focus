@@ -10,56 +10,34 @@ interface OpenRouterResponse {
   }>;
 }
 
+// 🚨 DEPRECATED: This function exposed API keys to client-side
+// Use /api/generate-wisdom endpoint instead for secure API calls
 export async function generateWisdom(
   activity: string,
-  style: 'motivational' | 'philosophical' | 'practical',
-  apiKey?: string
+  style: 'motivational' | 'philosophical' | 'practical'
 ): Promise<string> {
-  // If no API key provided, return from default messages
-  if (!apiKey) {
-    return getDefaultWisdom(activity, style);
-  }
-
-  const prompt = createWisdomPrompt(activity, style);
-
+  // 🔐 SECURITY: Never pass API keys to client-side functions
+  // All API calls must go through secure server-side endpoints
+  
   try {
-    const response = await fetch(OPENROUTER_API_URL, {
+    // Call secure API endpoint instead of direct OpenRouter
+    const response = await fetch('/api/generate-wisdom', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://zen-focus.app',
-        'X-Title': 'Zen Focus',
       },
-      body: JSON.stringify({
-        model: 'anthropic/claude-3-haiku',
-        messages: [
-          {
-            role: 'user',
-            content: prompt
-          }
-        ],
-        max_tokens: 100,
-        temperature: 0.8,
-      }),
+      body: JSON.stringify({ activity, style }),
     });
 
-    if (!response.ok) {
-      throw new Error(`API request failed: ${response.status}`);
+    if (response.ok) {
+      const data = await response.json();
+      return data.wisdom || getDefaultWisdom(activity, style);
     }
-
-    const data: OpenRouterResponse = await response.json();
-    const wisdom = data.choices[0]?.message?.content?.trim();
-
-    if (!wisdom) {
-      throw new Error('No wisdom generated');
-    }
-
-    // Clean up the response - remove quotes if present
-    return wisdom.replace(/^["']|["']$/g, '');
-
+    
+    throw new Error(`API call failed: ${response.status}`);
+    
   } catch (error) {
-    console.error('Failed to generate wisdom:', error);
+    console.error('Failed to generate wisdom via API:', error);
     return getDefaultWisdom(activity, style);
   }
 }

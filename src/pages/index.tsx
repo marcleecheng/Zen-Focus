@@ -3,8 +3,9 @@ import ZenLayout from '@/components/ZenLayout';
 import LaunchPage from '@/components/ActivitySelector'; // Actually LaunchPage now
 import SetupPage from '@/components/WisdomCursor'; // Actually SetupPage now  
 import FocusPage from '@/components/FocusSession'; // Actually FocusPage now
+import WisdomCollection from '@/components/WisdomCollection';
 
-type AppState = 'launch' | 'setup' | 'focus';
+type AppState = 'launch' | 'setup' | 'focus' | 'collection';
 
 export default function Home() {
   const [appState, setAppState] = useState<AppState>('launch');
@@ -12,6 +13,10 @@ export default function Home() {
 
   const handleStartFocus = () => {
     setAppState('setup');
+  };
+
+  const handleViewCollection = () => {
+    setAppState('collection');
   };
 
   const handleStartSession = (duration: number, activity: string) => {
@@ -34,7 +39,14 @@ export default function Home() {
   return (
     <ZenLayout title="Zen Focus" description="Pure focus through mindful attention">
       {appState === 'launch' && (
-        <LaunchPage onStartFocus={handleStartFocus} />
+        <LaunchPage 
+          onStartFocus={handleStartFocus}
+          onViewCollection={handleViewCollection}
+        />
+      )}
+
+      {appState === 'collection' && (
+        <WisdomCollection onBack={handleBack} />
       )}
 
       {appState === 'setup' && (

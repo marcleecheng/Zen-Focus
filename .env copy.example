@@ -1,0 +1,14 @@
+# Environment Template - Copy to .env.local
+
+# OpenRouter API Configuration (KEEP SECRET)
+OPENROUTER_API_KEY=sk-or-v1-your-key-here
+OPENROUTER_MODEL=anthropic/claude-3-sonnet
+
+# Security Settings
+RATE_LIMIT_MAX_REQUESTS=30
+RATE_LIMIT_WINDOW_MS=900000
+MAX_TOKENS_PER_REQUEST=100
+
+# App Configuration
+NEXT_PUBLIC_APP_NAME=Zen Focus
+NEXT_PUBLIC_APP_URL=https://your-app.vercel.app

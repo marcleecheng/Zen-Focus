@@ -1,12 +1,14 @@
 import { motion } from 'framer-motion';
+import { Sparkles } from 'lucide-react';
 
 interface LaunchPageProps {
   onStartFocus: () => void;
+  onViewCollection: () => void;
 }
 
-export default function LaunchPage({ onStartFocus }: LaunchPageProps) {
+export default function LaunchPage({ onStartFocus, onViewCollection }: LaunchPageProps) {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-6 bg-zen-white">
+    <div className="min-h-screen flex flex-col items-center justify-center px-6 bg-zen-white relative">
       {/* App title */}
       <motion.div
         className="text-center mb-20"
@@ -84,6 +86,20 @@ export default function LaunchPage({ onStartFocus }: LaunchPageProps) {
         Find your flow through mindful attention.<br />
         Receive wisdom as you focus.
       </motion.p>
+
+      {/* Collection button at bottom */}
+      <motion.button
+        onClick={onViewCollection}
+        className="absolute bottom-8 left-1/2 transform -translate-x-1/2 flex items-center space-x-2 px-6 py-3 rounded-full bg-zen-gray bg-opacity-10 hover:bg-opacity-20 transition-all duration-200 border border-zen-gray border-opacity-20"
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, delay: 1.2 }}
+        whileHover={{ scale: 1.05, y: -2 }}
+        whileTap={{ scale: 0.95 }}
+      >
+        <Sparkles className="text-zen-orange" size={16} />
+        <span className="text-zen-black text-sm font-medium">My Collection</span>
+      </motion.button>
     </div>
   );
 }
