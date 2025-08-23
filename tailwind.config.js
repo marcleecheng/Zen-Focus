@@ -11,7 +11,7 @@ module.exports = {
         zen: {
           white: '#ffffff',
           black: '#1a1a1a',
-          orange: '#ff6b35',
+          orange: '#d97757',
           ash: '#9ca3af',
           gray: '#f5f5f5',
         }
