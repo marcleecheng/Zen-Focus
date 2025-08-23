@@ -79,6 +79,9 @@ type Data = {
   };
 };
 
+// Extend serverless function timeout on Vercel to reduce provider timeouts
+export const config = { maxDuration: 30 };
+
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<Data>
@@ -174,12 +177,18 @@ async function generateSecureWisdom(
   const maxTokens = parseInt(process.env.MAX_TOKENS_PER_REQUEST || '100');
   
   try {
+    const referer =
+      (process.env.NEXT_PUBLIC_APP_URL && process.env.NEXT_PUBLIC_APP_URL.startsWith('http')
+        ? process.env.NEXT_PUBLIC_APP_URL
+        : undefined) ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://zen-focus.vercel.app');
+
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'HTTP-Referer': process.env.NEXT_PUBLIC_APP_URL || 'https://zen-focus.vercel.app',
+        'HTTP-Referer': referer,
         'X-Title': process.env.NEXT_PUBLIC_APP_NAME || 'Zen Focus',
       },
       body: JSON.stringify({
@@ -203,13 +212,39 @@ async function generateSecureWisdom(
     });
 
     if (!response.ok) {
-      throw new Error(`API request failed: ${response.status}`);
+      const errorText = await response.text().catch(() => '');
+      throw new Error(`API request failed: ${response.status}${errorText ? ` - ${errorText}` : ''}`);
     }
 
     const data = await response.json();
-    const wisdom = data.choices[0]?.message?.content?.trim();
+
+    // Surface OpenRouter provider errors explicitly
+    if ((data as any)?.error) {
+      console.error('OpenRouter error payload:', JSON.stringify((data as any).error));
+      throw new Error(`OpenRouter error: ${JSON.stringify((data as any).error)}`);
+    }
+
+    // Robust parsing across provider variants
+    const firstChoice: any = (data as any)?.choices?.[0] || {};
+    const messageContent = firstChoice?.message?.content;
+    let wisdom = '';
+
+    if (typeof messageContent === 'string') {
+      wisdom = messageContent.trim();
+    } else if (Array.isArray(messageContent)) {
+      // Some providers return content as an array of parts
+      wisdom = messageContent
+        .map((part: any) => (typeof part === 'string' ? part : (part?.text ?? '')))
+        .join(' ')
+        .trim();
+    }
+
+    if (!wisdom && typeof firstChoice?.text === 'string') {
+      wisdom = firstChoice.text.trim();
+    }
 
     if (!wisdom) {
+      console.error('OpenRouter raw response (no wisdom content):', JSON.stringify(data));
       throw new Error('No wisdom generated');
     }
 
